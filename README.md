@@ -41,6 +41,8 @@ The `Assembler` ensures safety and transparency:
 Musaix Pro ships with a suite of optimized "v3" and "v2" system contracts:
 - **Librosa-Style Music Analysis (v3)**: Specialist MIR technical breakdowns.
 - **Suno Style Prompt Generator (v2)**: Optimized for v4.5 structural tags.
+- **GPT-5.2 Model**: All inferences now leverage the `gpt-5.2-2025-12-11` model for superior musical reasoning.
+- **Pinecone Reranking**: Integrated Pinecone's standalone Inference API for precision reranking of retrieved prompts.
 - **Memphis Trap Lyrics Enhancer (v2)**: Locked "Ethereum" persona with Southern grit.
 - **Musaix Unified Super-System (v1)**: Central orchestration core.
 

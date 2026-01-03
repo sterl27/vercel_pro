@@ -1,4 +1,4 @@
-import { openai, getPromptIndex, supabase, Prompt } from './clients';
+import { openai, pinecone, getPromptIndex, supabase, Prompt } from './clients';
 
 export const retrieveBestPrompt = async (intent: string): Promise<{ prompt: Prompt, score: number }> => {
   // 1. Embed intent with descriptor envelope
@@ -7,21 +7,40 @@ export const retrieveBestPrompt = async (intent: string): Promise<{ prompt: Prom
     input: `task: ${intent}`,
   });
 
-  // 2. Query Pinecone
+  // 2. Query Pinecone (Broad Search)
   const index = getPromptIndex();
-  const result = await index.query({
+  const searchResult = await index.query({
     vector: embedding.data[0].embedding,
-    topK: 1,
+    topK: 5,
     includeMetadata: true,
   });
 
-  if (!result.matches?.[0]) {
+  if (!searchResult.matches || searchResult.matches.length === 0) {
     throw new Error("No prompt found for the specified intent.");
   }
 
-  const { prompt_id, version } = result.matches[0].metadata as any;
+  // 3. Pinecone Inference Reranking (Precision Rerank)
+  const candidates = searchResult.matches.map(m => ({
+    id: (m.metadata as any).prompt_id,
+    version: (m.metadata as any).version,
+    text: (m.metadata as any).category + " " + (m.metadata as any).prompt_id,
+    score: m.score || 0
+  }));
 
-  // 3. Fetch from Supabase (Canonical Truth)
+  // Perform Reranking using Pinecone Inference API
+  const rerankResult = await (pinecone as any).inference.rerank({
+    model: 'bge-reranker-v2-m3',
+    query: intent,
+    documents: candidates.map(c => c.text),
+    topN: 1,
+    returnDocuments: true
+  });
+
+  const bestMatch = rerankResult.data[0];
+  const bestCandidate = candidates[bestMatch.index];
+  const { id: prompt_id, version } = bestCandidate;
+
+  // 4. Fetch from Supabase (Canonical Truth)
   const { data: prompt, error } = await supabase
     .from("prompts")
     .select("*")
@@ -35,6 +54,6 @@ export const retrieveBestPrompt = async (intent: string): Promise<{ prompt: Prom
 
   return { 
     prompt: prompt as Prompt, 
-    score: result.matches[0].score || 0 
+    score: searchResult.matches[bestMatch.index].score || 0 
   };
 };

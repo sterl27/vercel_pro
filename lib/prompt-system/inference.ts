@@ -10,13 +10,13 @@ export const runAgentInference = async (intent: string, payload: string) => {
   const messages = assemblePromptMessages(prompt, payload);
 
   // 3. Pure Inference execution
-  const response = await (openai as any).responses.create({
-    model: "gpt-4o",
-    input: messages,
+  const response = await openai.chat.completions.create({
+    model: "gpt-5.2-2025-12-11",
+    messages: messages as any,
   });
 
   return {
-    output: response,
+    output: response.choices[0].message.content,
     meta: {
       prompt_id: prompt.id,
       version: prompt.version,
